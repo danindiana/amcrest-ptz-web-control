@@ -1,0 +1,30 @@
+digraph gunicorn_timeout {
+  bgcolor="#0b0f14";
+  rankdir=LR;
+  fontname="Helvetica";
+  fontcolor="#c9d1d9";
+  labelloc="t";
+  label="Lesson #2 — gunicorn's default 30s worker timeout kills long streams";
+  fontsize=18;
+  node [style=filled, fillcolor="#161b22", color="#39ffe0", fontcolor="#e6edf3", fontname="Helvetica", penwidth=2, shape=box, margin="0.25,0.15"];
+  edge [color="#8f5cff", fontcolor="#c9d1d9", fontname="Helvetica", penwidth=1.6, fontsize=11];
+
+  subgraph cluster_broken {
+    label="default --timeout 30";
+    fontcolor="#ff2ec4"; color="#ff2ec4"; style=dashed;
+    t0 [label="t=0s\nworker opens\nstream request"];
+    t30 [label="t=30s\nmaster sees no\ncheck-in → SIGKILL", color="#ff2ec4"];
+    respawn [label="new worker boots,\nbrowser <img> fires\n'error', reconnects"];
+    t0 -> t30 -> respawn -> t0 [label="repeats\nforever"];
+  }
+
+  subgraph cluster_fixed {
+    label="--timeout 3600";
+    fontcolor="#39ffe0"; color="#39ffe0"; style=dashed;
+    f0 [label="t=0s\nworker opens\nstream request"];
+    f45 [label="t=45s+\nstill streaming,\nno timeout fires", color="#39ffe0"];
+    f0 -> f45 [label="continuous"];
+  }
+
+  note [label="gunicorn sync workers only \"check in\"\nwith the master BETWEEN requests —\nnot mid-response, no matter how much\ndata is actively flowing.", shape=note, fillcolor="#1a1f28", color="#ffcb47", fontcolor="#ffcb47"];
+}

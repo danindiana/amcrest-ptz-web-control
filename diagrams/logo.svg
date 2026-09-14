@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160" viewBox="0 0 640 160">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0f14"/>
+      <stop offset="100%" stop-color="#11161d"/>
+    </linearGradient>
+    <radialGradient id="lens" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#39ffe0" stop-opacity="0.9"/>
+      <stop offset="55%" stop-color="#39ffe0" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#39ffe0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff2ec4"/>
+      <stop offset="100%" stop-color="#8f5cff"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="160" fill="url(#bg)"/>
+
+  <!-- radar sweep arcs behind the camera mark -->
+  <g stroke="url(#sweep)" fill="none" stroke-width="1.4" opacity="0.55">
+    <path d="M 80 80 A 40 40 0 0 1 118 118" />
+    <path d="M 80 80 A 55 55 0 0 1 133 133" />
+    <path d="M 80 80 A 68 68 0 0 1 146 146" />
+  </g>
+
+  <!-- PTZ dome camera glyph -->
+  <g transform="translate(80,80)">
+    <circle r="34" fill="#161b22" stroke="#39ffe0" stroke-width="3"/>
+    <circle r="22" fill="url(#lens)" stroke="#8f5cff" stroke-width="2"/>
+    <circle r="8" fill="#0b0f14" stroke="#ffcb47" stroke-width="2"/>
+    <!-- mount arm -->
+    <rect x="-6" y="30" width="12" height="18" rx="3" fill="#161b22" stroke="#39ffe0" stroke-width="2"/>
+    <rect x="-22" y="44" width="44" height="8" rx="4" fill="#161b22" stroke="#39ffe0" stroke-width="2"/>
+  </g>
+
+  <!-- crosshair tick marks, pan/tilt feel -->
+  <g stroke="#39ffe0" stroke-width="1.2" opacity="0.6">
+    <line x1="80" y1="8" x2="80" y2="20"/>
+    <line x1="80" y1="140" x2="80" y2="152"/>
+    <line x1="8" y1="80" x2="20" y2="80"/>
+    <line x1="140" y1="80" x2="152" y2="80"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="180" y="78" font-family="Helvetica, Arial, sans-serif" font-size="34" font-weight="700" fill="#e6edf3">amcrest-ptz-web-control</text>
+  <text x="180" y="104" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#8a99a8">self-hosted PTZ camera control &amp; live view, no cloud required</text>
+
+  <!-- accent underline -->
+  <rect x="180" y="116" width="360" height="3" rx="1.5" fill="url(#sweep)"/>
+</svg>

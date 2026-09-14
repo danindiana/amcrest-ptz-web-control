@@ -1,0 +1,31 @@
+digraph http2_bug {
+  bgcolor="#0b0f14";
+  rankdir=TB;
+  fontname="Helvetica";
+  fontcolor="#c9d1d9";
+  labelloc="t";
+  label="Lesson #1 — multipart/x-mixed-replace stalls over HTTP/2";
+  fontsize=20;
+  node [style=filled, fillcolor="#161b22", color="#39ffe0", fontcolor="#e6edf3", fontname="Helvetica", penwidth=2, shape=box, margin="0.25,0.15"];
+  edge [color="#8f5cff", fontcolor="#c9d1d9", fontname="Helvetica", penwidth=1.6, fontsize=11];
+
+  subgraph cluster_before {
+    label="BEFORE — broken";
+    fontcolor="#ff2ec4"; color="#ff2ec4"; style=dashed;
+    b_browser [label="Chrome"];
+    b_nginx [label="nginx :443\nHTTP/2 (ALPN h2)"];
+    b_result [label="stream plays a few\nframes, then silently\nstalls — no JS error", color="#ff2ec4"];
+    b_browser -> b_nginx -> b_result;
+  }
+
+  subgraph cluster_after {
+    label="AFTER — fixed";
+    fontcolor="#39ffe0"; color="#39ffe0"; style=dashed;
+    a_browser [label="Chrome"];
+    a_nginx [label="nginx :8444\nHTTP/1.1 only\n(dedicated port,\nno http2 keyword)"];
+    a_result [label="stream plays\ncontinuously,\nno stalls", color="#39ffe0"];
+    a_browser -> a_nginx -> a_result;
+  }
+
+  note [label="h2 vs h1.1 is negotiated per-TCP-connection\nvia ALPN — can't mix within one listener,\nso the fix needed its own port.", shape=note, fillcolor="#1a1f28", color="#ffcb47", fontcolor="#ffcb47"];
+}

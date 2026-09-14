@@ -1,0 +1,28 @@
+digraph architecture {
+  bgcolor="#0b0f14";
+  rankdir=LR;
+  fontname="Helvetica";
+  fontcolor="#c9d1d9";
+  labelloc="t";
+  label="amcrest-ptz-web-control — system architecture";
+  fontsize=20;
+  node [style=filled, fillcolor="#161b22", color="#39ffe0", fontcolor="#e6edf3", fontname="Helvetica", penwidth=2, shape=box, margin="0.25,0.15"];
+  edge [color="#8f5cff", fontcolor="#c9d1d9", fontname="Helvetica", penwidth=1.6, fontsize=11];
+
+  browser [label="Browser\n(control page)", color="#ffcb47"];
+  nginx443 [label="nginx :443\nHTTP/2 site\n/ptz/*"];
+  nginx8444 [label="nginx :8444\nHTTP/1.1 only\n/ptz-stream/*", color="#ff2ec4"];
+  gunicorn [label="gunicorn\n4 workers, timeout=3600s\napp:app"];
+  flask [label="Flask app.py\nPTZ control + relay"];
+  ffmpeg [label="ffmpeg\nRTSP → MJPEG\nper viewer"];
+  camera [label="Amcrest IP2M-853E\nCGI API + RTSP", color="#ffcb47", shape=box3d];
+
+  browser -> nginx443 [label="controls, status,\npresets, zoom"];
+  browser -> nginx8444 [label="live video\n<img> stream"];
+  nginx443 -> gunicorn;
+  nginx8444 -> gunicorn;
+  gunicorn -> flask;
+  flask -> ffmpeg [label="spawn per\nconnection"];
+  flask -> camera [label="ptz.cgi, snapshot.cgi\n(digest auth)"];
+  ffmpeg -> camera [label="RTSP main stream"];
+}

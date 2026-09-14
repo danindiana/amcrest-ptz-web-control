@@ -1,0 +1,28 @@
+digraph service_topology {
+  bgcolor="#0b0f14";
+  rankdir=TB;
+  fontname="Helvetica";
+  fontcolor="#c9d1d9";
+  labelloc="t";
+  label="Service topology on \"the-box\" (host running this app)";
+  fontsize=18;
+  node [style=filled, fillcolor="#161b22", color="#39ffe0", fontcolor="#e6edf3", fontname="Helvetica", penwidth=2, shape=box, margin="0.25,0.15"];
+  edge [color="#8f5cff", fontcolor="#c9d1d9", fontname="Helvetica", penwidth=1.6, fontsize=11];
+
+  subgraph cluster_host {
+    label="the-box (LAN host)";
+    fontcolor="#e6edf3"; color="#39ffe0"; style=dashed;
+
+    systemd [label="systemd\namcrest-ptz-web-control.service\nRestart=always"];
+    gunicorn [label="gunicorn\n4 workers\ntimeout=3600s\nbind 127.0.0.1:5000"];
+    nginx443 [label="nginx :443\nhttp2, controls/API\nlocation /ptz/"];
+    nginx8444 [label="nginx :8444\nhttp1.1 only, video\nlocation /ptz-stream/", color="#ff2ec4"];
+
+    systemd -> gunicorn [label="manages"];
+    nginx443 -> gunicorn [label="proxy_pass"];
+    nginx8444 -> gunicorn [label="proxy_pass"];
+  }
+
+  camera [label="Amcrest IP2M-853E\nsame LAN, own IP", color="#ffcb47", shape=box3d];
+  gunicorn -> camera [label="CGI + RTSP\n(digest auth)"];
+}

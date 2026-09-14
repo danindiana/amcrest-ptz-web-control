@@ -1,0 +1,29 @@
+digraph configmanager_lesson {
+  bgcolor="#0b0f14";
+  rankdir=TB;
+  fontname="Helvetica";
+  fontcolor="#c9d1d9";
+  labelloc="t";
+  label="Lesson #3 — configManager.cgi needs the FULL field set, not a patch";
+  fontsize=18;
+  node [style=filled, fillcolor="#161b22", color="#39ffe0", fontcolor="#e6edf3", fontname="Helvetica", penwidth=2, shape=box, margin="0.25,0.15"];
+  edge [color="#8f5cff", fontcolor="#c9d1d9", fontname="Helvetica", penwidth=1.6, fontsize=11];
+
+  subgraph cluster_partial {
+    label="partial write — corrupted the profile";
+    fontcolor="#ff2ec4"; color="#ff2ec4"; style=dashed;
+    p_req [label="setConfig\nVideo.FPS=25\n&Video.BitRate=1024\n(only 2 fields)"];
+    p_res [label="readback:\nCompression flipped to MJPG\nBitRate collapsed to 9\nFPS became 10", color="#ff2ec4"];
+    p_req -> p_res;
+  }
+
+  subgraph cluster_full {
+    label="full field-set write — succeeded";
+    fontcolor="#39ffe0"; color="#39ffe0"; style=dashed;
+    f_req [label="setConfig\nCompression, BitRateControl,\nBitRate, FPS, GOP, Quality,\nProfile, Width, Height,\nVideoEnable — ALL at once"];
+    f_res [label="readback matches request\nexactly, confirmed against\nreal ffprobe output too", color="#39ffe0"];
+    f_req -> f_res;
+  }
+
+  note [label="Missing fields don't stay unchanged —\nthe firmware silently falls back to some\ninternal default template for the stream.\nAlways verify against the real stream\n(ffprobe), not just the config API's own\nreadback — it can lie.", shape=note, fillcolor="#1a1f28", color="#ffcb47", fontcolor="#ffcb47"];
+}

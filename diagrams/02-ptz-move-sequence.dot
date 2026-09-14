@@ -1,0 +1,25 @@
+digraph ptz_move {
+  bgcolor="#0b0f14";
+  rankdir=TB;
+  fontname="Helvetica";
+  fontcolor="#c9d1d9";
+  labelloc="t";
+  label="PTZ move — request path";
+  fontsize=20;
+  node [style=filled, fillcolor="#161b22", color="#39ffe0", fontcolor="#e6edf3", fontname="Helvetica", penwidth=2, shape=box, margin="0.25,0.15"];
+  edge [color="#8f5cff", fontcolor="#c9d1d9", fontname="Helvetica", penwidth=1.6, fontsize=11];
+
+  press [label="user presses & holds\na direction button", color="#ffcb47"];
+  postStart [label="POST /api/move\n{direction, action:'start', speed}"];
+  clamp [label="clamp_speed()\nclamp raw 1–255"];
+  cgiStart [label="GET ptz.cgi\naction=start&code=Up/Down/...\narg2=speed"];
+  cameraMove [label="camera begins\ncontinuous pan/tilt", color="#ffcb47", shape=box3d];
+  release [label="user releases\nthe button", color="#ffcb47"];
+  postStop [label="POST /api/move\n{direction, action:'stop', speed}"];
+  cgiStop [label="GET ptz.cgi\naction=stop&code=..."];
+  cameraStop [label="camera stops moving", color="#ffcb47", shape=box3d];
+  status [label="GET /api/status\nparse pan/tilt/zoom text\nback into JSON"];
+
+  press -> postStart -> clamp -> cgiStart -> cameraMove;
+  release -> postStop -> cgiStop -> cameraStop -> status;
+}

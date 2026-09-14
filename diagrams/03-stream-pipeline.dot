@@ -1,0 +1,22 @@
+digraph stream_pipeline {
+  bgcolor="#0b0f14";
+  rankdir=LR;
+  fontname="Helvetica";
+  fontcolor="#c9d1d9";
+  labelloc="t";
+  label="Live-stream pipeline — RTSP to browser";
+  fontsize=20;
+  node [style=filled, fillcolor="#161b22", color="#39ffe0", fontcolor="#e6edf3", fontname="Helvetica", penwidth=2, shape=box, margin="0.25,0.15"];
+  edge [color="#8f5cff", fontcolor="#c9d1d9", fontname="Helvetica", penwidth=1.6, fontsize=11];
+
+  camera [label="camera\nRTSP main stream\nH.264, configurable res", color="#ffcb47", shape=box3d];
+  ffmpeg [label="ffmpeg\n-rtsp_transport tcp\n-f mpjpeg -r 10 -q:v 8"];
+  gunworker [label="gunicorn sync worker\nrelay(): read 8192B chunks\nyield as they arrive"];
+  nginxstream [label="nginx :8444\nproxy_buffering off\nHTTP/1.1 only", color="#ff2ec4"];
+  img [label="browser <img>\nmultipart/x-mixed-replace\nauto-swaps each frame", color="#ffcb47"];
+
+  camera -> ffmpeg [label="H.264 video"];
+  ffmpeg -> gunworker [label="MJPEG multipart\nboundary=ffmpeg\n(pipe:1 stdout)"];
+  gunworker -> nginxstream [label="chunked transfer"];
+  nginxstream -> img [label="unbuffered,\nlong-lived connection"];
+}

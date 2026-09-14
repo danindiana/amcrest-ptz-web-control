@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amcrest PTZ Control</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    background: #14161a; color: #e6e6e6; font-family: system-ui, sans-serif;
+    margin: 0; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 16px;
+  }
+  h1 { font-size: 1.1rem; font-weight: 600; margin: 0; color: #9fd0ff; }
+  #snapshot {
+    width: min(1100px, 96vw); aspect-ratio: 16/9; object-fit: contain;
+    background: #000; border-radius: 8px; border: 1px solid #2a2e35;
+  }
+  .speed-row {
+    display: flex; align-items: center; gap: 10px; width: min(360px, 90vw);
+  }
+  .speed-row label { font-size: 0.85rem; color: #8a8f98; white-space: nowrap; }
+  .speed-row input[type=range] { flex: 1; }
+  .speed-row span { font-size: 0.85rem; color: #9fd0ff; width: 3.2em; text-align: right; }
+  .grid {
+    display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 6px;
+  }
+  button {
+    background: #23262d; color: #e6e6e6; border: 1px solid #34383f; border-radius: 8px;
+    font-size: 1.2rem; cursor: pointer; touch-action: none; user-select: none;
+  }
+  button:active, button.active { background: #3a6fd8; border-color: #3a6fd8; }
+  .grid button { width: 56px; height: 56px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .zoom button, .stop button { padding: 10px 18px; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; max-width: 720px; justify-content: center; }
+  .presets button { padding: 8px 12px; font-size: 0.85rem; }
+  #status { font-size: 0.8rem; color: #8a8f98; text-align: center; max-width: 720px; }
+</style>
+</head>
+<body>
+  <h1>Amcrest IP2M-853E &mdash; PTZ Control</h1>
+  <img id="snapshot" src="" alt="camera live stream">
+
+  <div class="grid">
+    <button data-dir="upleft">&#8598;</button>
+    <button data-dir="up">&#8593;</button>
+    <button data-dir="upright">&#8599;</button>
+    <button data-dir="left">&#8592;</button>
+    <button id="stop">&#9632;</button>
+    <button data-dir="right">&#8594;</button>
+    <button data-dir="downleft">&#8601;</button>
+    <button data-dir="down">&#8595;</button>
+    <button data-dir="downright">&#8600;</button>
+  </div>
+
+  <div class="row zoom">
+    <button data-zoom="out">Zoom &minus;</button>
+    <button data-zoom="in">Zoom +</button>
+  </div>
+
+  <div class="speed-row">
+    <label for="speed">Speed</label>
+    <input type="range" id="speed" min="1" max="100" value="5">
+    <span id="speedLabel">5%</span>
+  </div>
+
+  <div class="presets" id="presets"></div>
+
+  <div id="status">loading status&hellip;</div>
+
+<script>
+const statusEl = document.getElementById('status');
+const snapshotEl = document.getElementById('snapshot');
+const speedEl = document.getElementById('speed');
+const speedLabelEl = document.getElementById('speedLabel');
+
+// Camera's raw PTZ speed range is 1-255 (per its own reported caps). Map our
+// 1-100% UI slider onto that range.
+function currentRawSpeed() {
+  const pct = Number(speedEl.value);
+  return Math.round(1 + (pct / 100) * 254);
+}
+speedEl.addEventListener('input', () => { speedLabelEl.textContent = speedEl.value + '%'; });
+
+function post(url, body) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
+}
+
+// multipart/x-mixed-replace (what the live view uses) is unreliable over HTTP/2 in
+// Chrome/Chromium - it stalls after a few frames. The main site is served over h2,
+// so the stream is served on a dedicated HTTP/1.1-only port instead.
+const STREAM_BASE = location.protocol + '//' + location.hostname + ':8444/ptz-stream/';
+
+function refreshSnapshot() {
+  // Live MJPEG stream reconnect (used after a move/zoom, and if the stream stalls).
+  snapshotEl.src = STREAM_BASE + 'api/stream?t=' + Date.now();
+}
+snapshotEl.addEventListener('error', () => setTimeout(refreshSnapshot, 1000));
+refreshSnapshot();
+
+function refreshStatus() {
+  fetch('api/status').then(r => r.json()).then(d => {
+    statusEl.textContent = `Pan ${d['status.Postion[0]'] ?? '?'}  Tilt ${d['status.Postion[1]'] ?? '?'}  Zoom ${d['status.ZoomValue'] ?? '?'}  (${d['status.MoveStatus'] ?? '?'})`;
+  }).catch(() => { statusEl.textContent = 'status unavailable'; });
+}
+
+function startMove(direction) {
+  post('api/move', { direction, action: 'start', speed: currentRawSpeed() });
+}
+function stopMove(direction) {
+  post('api/move', { direction, action: 'stop', speed: currentRawSpeed() }).then(refreshStatus);
+}
+
+document.querySelectorAll('[data-dir]').forEach(btn => {
+  const dir = btn.dataset.dir;
+  const press = (e) => { e.preventDefault(); btn.classList.add('active'); startMove(dir); };
+  const release = (e) => { e.preventDefault(); btn.classList.remove('active'); stopMove(dir); };
+  btn.addEventListener('mousedown', press);
+  btn.addEventListener('touchstart', press);
+  btn.addEventListener('mouseup', release);
+  btn.addEventListener('mouseleave', release);
+  btn.addEventListener('touchend', release);
+});
+
+document.getElementById('stop').addEventListener('click', () => {
+  ['up','down','left','right','upleft','upright','downleft','downright'].forEach(d => post('api/move', { direction: d, action: 'stop' }));
+  refreshStatus();
+});
+
+document.querySelectorAll('[data-zoom]').forEach(btn => {
+  const dir = btn.dataset.zoom;
+  const press = (e) => { e.preventDefault(); post('api/zoom', { direction: dir, action: 'start', speed: currentRawSpeed() }); };
+  const release = (e) => { e.preventDefault(); post('api/zoom', { direction: dir, action: 'stop', speed: currentRawSpeed() }).then(refreshStatus); };
+  btn.addEventListener('mousedown', press);
+  btn.addEventListener('touchstart', press);
+  btn.addEventListener('mouseup', release);
+  btn.addEventListener('mouseleave', release);
+  btn.addEventListener('touchend', release);
+});
+
+const presetsEl = document.getElementById('presets');
+for (let i = 1; i <= 8; i++) {
+  const b = document.createElement('button');
+  b.textContent = 'Preset ' + i;
+  b.addEventListener('click', () => post('api/preset/' + i + '/goto').then(refreshStatus));
+  b.addEventListener('dblclick', () => { if (confirm('Save current position as preset ' + i + '?')) post('api/preset/' + i + '/set'); });
+  presetsEl.appendChild(b);
+}
+
+refreshStatus();
+setInterval(refreshStatus, 4000);
+</script>
+</body>
+</html>

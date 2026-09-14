@@ -1,0 +1,22 @@
+digraph telnet_dead_end {
+  bgcolor="#0b0f14";
+  rankdir=TB;
+  fontname="Helvetica";
+  fontcolor="#c9d1d9";
+  labelloc="t";
+  label="Side quest — does flipping Telnet.Enable open port 23?";
+  fontsize=18;
+  node [style=filled, fillcolor="#161b22", color="#39ffe0", fontcolor="#e6edf3", fontname="Helvetica", penwidth=2, shape=box, margin="0.25,0.15"];
+  edge [color="#8f5cff", fontcolor="#c9d1d9", fontname="Helvetica", penwidth=1.6, fontsize=11];
+
+  check [label="getConfig&name=Telnet\ntable.Telnet.Enable=false", shape=ellipse];
+  flip [label="setConfig\nTelnet.Enable=true\n→ OK, readback confirms true"];
+  scan [label="nmap -p 23\n+ raw TCP connect attempt", shape=diamond, color="#ffcb47", fillcolor="#1a1f28"];
+  closed [label="port 23: closed\nconnection actively refused\n(not filtered/timeout)", color="#ff2ec4"];
+  sweep [label="full port sweep:\nno new port opened\nanywhere as a side effect"];
+  revert [label="setConfig\nTelnet.Enable=false\nrestored original state", color="#39ffe0"];
+
+  check -> flip -> scan -> closed -> sweep -> revert;
+
+  note [label="Config flag is a leftover from the shared\nDahua codebase — Amcrest firmware stripped\nthe actual telnet daemon. Confirmed dead end,\nnot just \"reportedly\" per old forum posts.", shape=note, fillcolor="#1a1f28", color="#ffcb47", fontcolor="#ffcb47"];
+}
