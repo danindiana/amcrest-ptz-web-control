@@ -27,7 +27,17 @@ This exists because the stock Amcrest web UI is clunky, plugin-dependent, and aw
 - **Talks directly to the camera's own CGI API** (`ptz.cgi`, `snapshot.cgi`, `configManager.cgi`) over HTTP digest auth — nothing installed on the camera itself, nothing proprietary on the server side beyond Flask + ffmpeg.
 - **Runs as a plain systemd service** behind your existing nginx (or any reverse proxy) — no Docker required, though nothing stops you from containerizing it.
 
-## Screenshots / diagrams
+## Screenshots
+
+Real frames pulled straight from `/api/snapshot` on a live deployment — wide angle, a panned angle, and a zoomed-in detail shot (showing actual resolution/sharpness at 1280x720):
+
+<p align="center">
+  <img src="screenshots/camera-view-1.jpg" alt="Camera view - wide angle" width="360">
+  <img src="screenshots/camera-view-2-panned.jpg" alt="Camera view - panned" width="360">
+  <img src="screenshots/camera-view-3-zoomed.jpg" alt="Camera view - zoomed detail" width="360">
+</p>
+
+## Diagrams
 
 See [`diagrams/`](diagrams/) for the full set — architecture, request flows, and three "lessons learned" diagrams covering the actual bugs this project ran into (below).
 
