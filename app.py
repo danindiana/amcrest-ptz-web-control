@@ -1,5 +1,8 @@
 import os
 import subprocess
+import threading
+from urllib.parse import quote
+
 import requests
 from flask import Flask, jsonify, request, Response, render_template
 
@@ -10,10 +13,15 @@ CAMERA_HOST = os.environ.get("CAMERA_HOST", "192.168.1.100")
 CAMERA_USER = os.environ["CAMERA_USER"]
 CAMERA_PASS = os.environ["CAMERA_PASS"]
 CAMERA_BASE = f"http://{CAMERA_HOST}"
-CAMERA_RTSP_MAIN = f"rtsp://{CAMERA_USER}:{CAMERA_PASS}@{CAMERA_HOST}:554/cam/realmonitor?channel=1&subtype=0"
+CAMERA_RTSP_MAIN = (
+    f"rtsp://{quote(CAMERA_USER, safe='')}:{quote(CAMERA_PASS, safe='')}@{CAMERA_HOST}:554"
+    "/cam/realmonitor?channel=1&subtype=0"
+)
+MAX_STREAMS = int(os.environ.get("MAX_STREAMS", "4"))
 
 app = Flask(__name__)
 auth = requests.auth.HTTPDigestAuth(CAMERA_USER, CAMERA_PASS)
+_stream_slots = threading.Semaphore(MAX_STREAMS)
 
 # Dahua/Amcrest ptz.cgi "code" values for continuous move directions.
 DIRECTIONS = {
@@ -26,12 +34,21 @@ DIRECTIONS = {
     "downleft": "LeftDown",
     "downright": "RightDown",
 }
+ZOOM_DIRECTIONS = {"in": "ZoomTele", "out": "ZoomWide"}
+VALID_ACTIONS = {"start", "stop"}
 
 
 def ptz_cgi(params, timeout=5):
     r = requests.get(f"{CAMERA_BASE}/cgi-bin/ptz.cgi", params=params, auth=auth, timeout=timeout)
     r.raise_for_status()
     return r.text
+
+
+def _json_object():
+    body = request.get_json(force=True, silent=True)
+    if not isinstance(body, dict):
+        return None
+    return body
 
 
 @app.get("/")
@@ -60,12 +77,16 @@ def clamp_speed(value, default=3):
 
 @app.post("/api/move")
 def move():
-    body = request.get_json(force=True)
+    body = _json_object()
+    if body is None:
+        return jsonify({"error": "request body must be a JSON object"}), 400
     direction = body.get("direction")
-    action = body.get("action", "start")  # start | stop
+    action = body.get("action", "start")
     speed = clamp_speed(body.get("speed"))
     if direction not in DIRECTIONS:
-        return jsonify({"error": f"unknown direction {direction}"}), 400
+        return jsonify({"error": f"unknown direction {direction!r}"}), 400
+    if action not in VALID_ACTIONS:
+        return jsonify({"error": f"invalid action {action!r} (expected 'start' or 'stop')"}), 400
     code = DIRECTIONS[direction]
     params = {
         "action": action,
@@ -81,11 +102,17 @@ def move():
 
 @app.post("/api/zoom")
 def zoom():
-    body = request.get_json(force=True)
+    body = _json_object()
+    if body is None:
+        return jsonify({"error": "request body must be a JSON object"}), 400
     direction = body.get("direction")  # in | out
     action = body.get("action", "start")
     speed = clamp_speed(body.get("speed"))
-    code = "ZoomTele" if direction == "in" else "ZoomWide"
+    if direction not in ZOOM_DIRECTIONS:
+        return jsonify({"error": f"unknown zoom direction {direction!r} (expected 'in' or 'out')"}), 400
+    if action not in VALID_ACTIONS:
+        return jsonify({"error": f"invalid action {action!r} (expected 'start' or 'stop')"}), 400
+    code = ZOOM_DIRECTIONS[direction]
     params = {
         "action": action,
         "channel": 1,
@@ -100,6 +127,8 @@ def zoom():
 
 @app.post("/api/preset/<int:preset_id>/goto")
 def preset_goto(preset_id):
+    if not (1 <= preset_id <= 255):
+        return jsonify({"error": "preset_id must be 1..255"}), 400
     params = {
         "action": "start",
         "channel": 1,
@@ -114,6 +143,8 @@ def preset_goto(preset_id):
 
 @app.post("/api/preset/<int:preset_id>/set")
 def preset_set(preset_id):
+    if not (1 <= preset_id <= 255):
+        return jsonify({"error": "preset_id must be 1..255"}), 400
     params = {
         "action": "start",
         "channel": 1,
@@ -140,6 +171,9 @@ def snapshot():
 
 @app.get("/api/stream")
 def stream():
+    if not _stream_slots.acquire(blocking=False):
+        return jsonify({"error": "too many active video streams"}), 503
+
     # The camera's own mjpg/video.cgi endpoint only offers a low-res sub-stream,
     # and is flaky about its encoder profile persisting (see README - "Lessons
     # learned" for the full story). Instead, pull the RTSP main stream (set to
@@ -156,18 +190,32 @@ def stream():
         "-fflags", "nobuffer",
         "pipe:1",
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        _stream_slots.release()
+        return jsonify({"error": f"failed to launch ffmpeg: {exc}"}), 500
 
     def relay():
         try:
+            assert proc.stdout is not None
             while True:
                 chunk = proc.stdout.read(8192)
                 if not chunk:
                     break
                 yield chunk
         finally:
-            proc.kill()
-            proc.wait()
+            try:
+                if proc.stdout is not None:
+                    proc.stdout.close()
+            except OSError:
+                pass
+            try:
+                proc.kill()
+                proc.wait(timeout=5)
+            except Exception:
+                pass
+            _stream_slots.release()
 
     return Response(
         relay(),
